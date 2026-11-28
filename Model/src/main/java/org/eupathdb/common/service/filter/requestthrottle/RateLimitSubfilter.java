@@ -22,9 +22,12 @@ public class RateLimitSubfilter implements ThrottleSubfilter {
     _config = config;
 
     double retry = config.retryAfter().bucketTimeMultiplier() * config.perTimeWindow() / config.numRequests();
-    _retryInterval = Math.min(
-        config.retryAfter().retryMax(),
-        Double.valueOf(Math.floor(retry)).intValue()
+
+    _retryInterval = Math.max(1,
+        Math.min(
+          config.retryAfter().retryMax(),
+          Double.valueOf(Math.floor(retry)).intValue()
+        )
     );
 
     _failMessageSuffix = new StringBuilder()
