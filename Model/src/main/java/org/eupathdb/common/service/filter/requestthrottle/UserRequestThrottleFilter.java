@@ -8,6 +8,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import javax.annotation.Priority;
 import javax.ws.rs.container.ContainerRequestContext;
+import javax.ws.rs.container.ContainerResponseContext;
 import javax.ws.rs.core.HttpHeaders;
 import javax.ws.rs.core.Response;
 import javax.ws.rs.core.Response.Status;
@@ -21,12 +22,12 @@ import org.gusdb.fgputil.web.RequestData;
 import org.gusdb.oauth2.client.ValidatedToken;
 import org.gusdb.wdk.model.WdkModel;
 import org.gusdb.wdk.model.WdkRuntimeException;
-import org.gusdb.wdk.model.user.User;
 import org.gusdb.wdk.service.BearerTokens;
+import org.gusdb.wdk.service.BearerTokens.TokenStatus;
 import org.gusdb.wdk.service.BearerTokens.Unauthenticated;
 import org.gusdb.wdk.service.filter.AbstractBookendFilter;
 
-@Priority(250)
+@Priority(200)
 public class UserRequestThrottleFilter extends AbstractBookendFilter {
 
   private static final Logger LOG = Logger.getLogger(UserRequestThrottleFilter.class);
@@ -112,8 +113,8 @@ public class UserRequestThrottleFilter extends AbstractBookendFilter {
   }
 
   @Override
-  protected void onRequestBegin(RequestData request, ExtendedUriInfo uriInfo, WdkModel wdkModel, User user,
-      ContainerRequestContext requestContext) throws IOException {
+  protected void onRequestBegin(RequestData request, ExtendedUriInfo uriInfo, WdkModel wdkModel,
+      TokenStatus tokenStatus, ContainerRequestContext requestContext) throws IOException {
 
     // gather information about this request
     String matchedPath = getPathTemplate(uriInfo);
@@ -219,14 +220,16 @@ public class UserRequestThrottleFilter extends AbstractBookendFilter {
   }
 
   @Override
-  protected void onRequestCompleteNoContent(RequestData request, ExtendedUriInfo uriInfo, WdkModel wdkModel,
-      User user, int httpStatus) {
-    clearRequestFromFilters(request);
+  protected void onResponseBegin(RequestData request, ExtendedUriInfo uriInfo, WdkModel wdkModel,
+      TokenStatus tokenStatus, int httpStatus, ContainerResponseContext response, boolean hasResponseBody) {
+    if (!hasResponseBody) {
+      clearRequestFromFilters(request);
+    }
   }
 
   @Override
   protected void performContentWrite(RequestData request, ExtendedUriInfo uriInfo, WdkModel wdkModel,
-      User user, int httpStatus, WriterInterceptorContext writerContext) throws IOException {
+      TokenStatus tokenStatus, int httpStatus, WriterInterceptorContext writerContext) throws IOException {
     try {
       writerContext.proceed();
     }
@@ -237,7 +240,7 @@ public class UserRequestThrottleFilter extends AbstractBookendFilter {
   }
 
   private void clearRequestFromFilters(RequestData request) {
-    ThrottleSubfilterList filters = getAndRemoveProp(request, THROTTLE_FILTERS_PROP_KEY, ThrottleSubfilterList.class);
+    ThrottleSubfilterList filters = (ThrottleSubfilterList)request.getAttribute(THROTTLE_FILTERS_PROP_KEY);
     if (filters != null) { // happens if request aborts before hitting this filter
       for (ThrottleSubfilter filter : filters) {
         filter.completeRequest();
