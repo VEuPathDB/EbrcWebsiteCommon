@@ -1,19 +1,19 @@
 package org.eupathdb.common.service.filter.requestthrottle;
 
-import java.io.FileNotFoundException;
+import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+
+import org.gusdb.fgputil.runtime.GusHome;
 
 import com.fasterxml.jackson.databind.json.JsonMapper;
 
 public class UserRequestThrottleFilterConfig {
 
-  private static final String CONFIG_RESOURCE_NAME = "org/eupathdb/common/service/filter/requestthrottle/rateLimiterConfig.json";
+  private static final String CONFIG_RESOURCE_NAME = GusHome.getGusHome() + "/config/rateLimiterConfig.json";
 
   public static UserRequestThrottleFilterConfig readConfig() throws IOException {
-    try (InputStream configStream = UserRequestThrottleFilterConfig.class.getClassLoader().getResourceAsStream(CONFIG_RESOURCE_NAME)) {
-      if (configStream == null)
-        throw new FileNotFoundException("Cannot open system resource: " + CONFIG_RESOURCE_NAME);
+    try (InputStream configStream = new FileInputStream(CONFIG_RESOURCE_NAME)) {
       return JsonMapper.builder().build()
           .readValue(configStream.readAllBytes(), UserRequestThrottleFilterConfig.class);
     }
