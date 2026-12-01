@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
 import javax.annotation.Priority;
@@ -16,15 +17,11 @@ import javax.ws.rs.ext.WriterInterceptorContext;
 
 import org.apache.log4j.Logger;
 import org.glassfish.jersey.server.ExtendedUriInfo;
-import org.gusdb.fgputil.functional.Either;
 import org.gusdb.fgputil.web.HttpMethod;
 import org.gusdb.fgputil.web.RequestData;
-import org.gusdb.oauth2.client.ValidatedToken;
 import org.gusdb.wdk.model.WdkModel;
 import org.gusdb.wdk.model.WdkRuntimeException;
-import org.gusdb.wdk.service.BearerTokens;
 import org.gusdb.wdk.service.BearerTokens.TokenStatus;
-import org.gusdb.wdk.service.BearerTokens.Unauthenticated;
 import org.gusdb.wdk.service.filter.AbstractBookendFilter;
 
 @Priority(200)
@@ -43,7 +40,7 @@ public class UserRequestThrottleFilter extends AbstractBookendFilter {
   // special paths
   private static final List<String> PATHS_TO_SKIP = List.of(
       "/system/metrics/prometheus",
-      "/metrics/count-page-view/{clientPath:.+}",
+      "/system/metrics/count-page-view/{clientPath:.+}",
       "/client-errors"
   );
   private static final List<String> DB_HEAVY_GET_PATHS = List.of(
@@ -121,10 +118,8 @@ public class UserRequestThrottleFilter extends AbstractBookendFilter {
 
     // since this filter runs before CheckLoginFilter (which will assign a guest if necessary), only
     //   inspect the bearer token to determine if one is passed and if its user is a guest
-    String rawToken = BearerTokens.findRawBearerToken(request, requestContext);
-    Either<ValidatedToken,Unauthenticated> bearerTokenStatus = BearerTokens.getBearerTokenStatus(rawToken, wdkModel);
-    boolean isRegisteredUser = bearerTokenStatus.isLeft() && !bearerTokenStatus.getLeft().isGuest();
-    long userId = isRegisteredUser ? Long.valueOf(bearerTokenStatus.getLeft().getUserId()) : GUEST_REQUESTS_ID;
+    boolean isRegisteredUser = tokenStatus.isRegisteredUser();
+    long userId = isRegisteredUser ? Long.valueOf(tokenStatus.getLeft().getUserId()) : GUEST_REQUESTS_ID;
 
     if (isSkippedRequest(request.getMethod(), matchedPath)) {
       // skip filter for certain method/path combos
@@ -170,7 +165,7 @@ public class UserRequestThrottleFilter extends AbstractBookendFilter {
       // check this filter; if filter causes abort, return
       if (handlePossibleAbort(requestContext, filter.checkNewRequest())) {
         // set filters that passed (i.e. incremented) on request to be decremented
-        requestContext.setProperty(THROTTLE_FILTERS_PROP_KEY, filtersToClear);
+        request.setAttribute(THROTTLE_FILTERS_PROP_KEY, filtersToClear);
         return;
       }
       else {
@@ -180,7 +175,7 @@ public class UserRequestThrottleFilter extends AbstractBookendFilter {
     }
 
     // passed all filters; set on request
-    requestContext.setProperty(THROTTLE_FILTERS_PROP_KEY, filtersToClear);
+    request.setAttribute(THROTTLE_FILTERS_PROP_KEY, filtersToClear);
 
     LOG.info("Request to " + matchedPath + " from " + (isRegisteredUser ? "registered_user(" + userId + ")" : "guest") + " passed throttling filters and will be processed.");
   }
@@ -229,7 +224,7 @@ public class UserRequestThrottleFilter extends AbstractBookendFilter {
 
   @Override
   protected void performContentWrite(RequestData request, ExtendedUriInfo uriInfo, WdkModel wdkModel,
-      TokenStatus tokenStatus, int httpStatus, WriterInterceptorContext writerContext) throws IOException {
+      TokenStatus tokenStatus, Optional<Integer> httpStatus, WriterInterceptorContext writerContext) throws IOException {
     try {
       writerContext.proceed();
     }
