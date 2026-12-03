@@ -21,7 +21,7 @@ import org.gusdb.fgputil.web.HttpMethod;
 import org.gusdb.fgputil.web.RequestData;
 import org.gusdb.wdk.model.WdkModel;
 import org.gusdb.wdk.model.WdkRuntimeException;
-import org.gusdb.wdk.service.BearerTokens.TokenStatus;
+import org.gusdb.wdk.model.user.token.TokenStatus;
 import org.gusdb.wdk.service.filter.AbstractBookendFilter;
 
 @Priority(200)
