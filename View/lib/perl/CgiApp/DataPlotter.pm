@@ -49,9 +49,20 @@ use vars qw( @ISA );
 
 use EbrcWebsiteCommon::View::CgiApp;
 
+use EbrcWebsiteCommon::View::GraphPackage::MixedPlotSet;
+
 use JSON;
 use Data::Dumper;
+use MIME::Base64;
 use Time::HiRes qw(time);
+
+# 80x40 transparent PNG reading "None" (black, plain, as in PlotPart::blankGGPlotPart),
+# returned for image requests when the ID has no data to plot, e.g. a dataset's graph
+# column shown for a gene outside that dataset.
+my $NONE_PNG = decode_base64(
+  'iVBORw0KGgoAAAANSUhEUgAAAFAAAAAoCAMAAABevo0zAAABJlBMVEUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAG1vTxAAAAYnRSTlMAAQIDBAUHCAoLDRATFRcaIScpKiswMTg7P0BBQkdLT1BTVFVWV1laXV9haWtscHFzdHd5fn+AgoOEhZeYn6evsrS3ubq7v8HCw8THyMrR0tPX29zf5OXm5+ru8/b5+vv+/9gEe2kAAADzSURBVEiJ7dLbWgFRGMbxdwZpbEpZ2SXUCGW/GSXZ1rTV2CdCuf+bsEa5gfU48HjW/+A9/J18H8Dj8Xg7lqQ46B7FNgYeLB7pBtXNgdNu5A/ci6ROAPuVK3NmBMRQ0skGfnu/rDpoaDVuPi9Bhm+59j1Qe1AGMhuISlkH5Rbg74EsCE41+EYi/BORDbSN3RS8vQMMP/tkRE/UQVZTlNLvIRuIa+1CRYmC4txCuiswXz+nSYyg8PyiIvwOeAf4BwOvAkiVwVuBOJ6pMH7UCsPoGhSemsV+mgWU8vrK9LHN0bSLvk0CsMUBUzjrYfF4PB5vu1sCWdgfwQXViO4AAAAASUVORK5CYII='
+);
+my %IMAGE_FORMATS = map { $_ => 1 } qw(png jpeg jpg gif);
 # ========================================================================
 # --------------------------- Required Methods ---------------------------
 # ========================================================================
@@ -232,6 +243,15 @@ sub run {
          };
 
 	 if ($@) {
+           # Nothing to plot for this ID: answer an image request with a "None" image rather
+           # than an HTML error page, which the browser would show as a broken image.
+           if (index($@, $EbrcWebsiteCommon::View::GraphPackage::MixedPlotSet::NO_DATA_ERROR) >= 0
+               && $IMAGE_FORMATS{$format} && !$declareParts && !$quiet_b) {
+             print $Cgi->header(-Content_type => 'image/png', -Cache_Control => 'max-age=600');
+             binmode STDOUT;
+             print $NONE_PNG;
+             return;
+           }
            die "Unable to load driver for '$type': $@";
 	 }
 

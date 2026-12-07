@@ -9,6 +9,10 @@ use EbrcWebsiteCommon::View::GraphPackage::AbstractPlotSet;
 use Tie::IxHash;
 use Data::Dumper;
 
+# Raised by setGraphObjects when there is nothing to plot, e.g. the ID has no profiles in
+# this dataset. CgiApp::DataPlotter recognises it and returns a "None" image instead of an error.
+our $NO_DATA_ERROR = 'DataPlotter: no data to plot for this ID';
+
 sub setMainLegend {
   my ($self, $hash) = @_;
 
@@ -58,7 +62,7 @@ sub setGraphObjects {
   my $self = shift;
 
   unless(scalar @_ >= 1) {
-    die "Graph Ojbects Array Not Defined Correctly" ;
+    die "$NO_DATA_ERROR\n";
   }
 
   my %profileSetsHash;
