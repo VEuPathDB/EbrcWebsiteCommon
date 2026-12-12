@@ -11,13 +11,13 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.json.JsonMapper;
 
 @Path("/")
-public class RateLimitRequirementsService extends AbstractWdkService {
+public class UserRequestThrottleMetaService extends AbstractWdkService {
 
   public static final String REQUIREMENTS_PATH = "rate-limit-requirements";
 
   @GET
-  @Path(RateLimitRequirementsService.REQUIREMENTS_PATH)
-  public Response getRateLimitConfig() throws JsonProcessingException {
+  @Path(UserRequestThrottleMetaService.REQUIREMENTS_PATH)
+  public Response getThrottlingConfig() throws JsonProcessingException {
     if (!UserRequestThrottleFilter.isEnabled()) {
       return Response.ok("Rate limiting is not enabled on this site.").build();
     }

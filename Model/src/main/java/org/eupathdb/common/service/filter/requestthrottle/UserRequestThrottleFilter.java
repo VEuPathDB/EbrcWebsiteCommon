@@ -21,7 +21,7 @@ import javax.ws.rs.core.Response.Status;
 import javax.ws.rs.ext.WriterInterceptorContext;
 
 import org.apache.log4j.Logger;
-import org.eupathdb.common.service.RateLimitRequirementsService;
+import org.eupathdb.common.service.UserRequestThrottleMetaService;
 import org.glassfish.jersey.server.ExtendedUriInfo;
 import org.gusdb.fgputil.Tuples.TwoTuple;
 import org.gusdb.fgputil.web.HttpMethod;
@@ -213,7 +213,7 @@ public class UserRequestThrottleFilter extends AbstractBookendFilter {
 
     // gather information about this request
     Map<String,String> props = wdkModel.getProperties();
-    String requirementsUrl = props.get("LOCALHOST") + props.get("REST_SERVICE_BASE_URL") + "/" + RateLimitRequirementsService.REQUIREMENTS_PATH;
+    String requirementsUrl = props.get("LOCALHOST") + props.get("REST_SERVICE_BASE_URL") + "/" + UserRequestThrottleMetaService.REQUIREMENTS_PATH;
     String matchedPath = getPathTemplate(uriInfo);
 
     // since this filter runs before CheckLoginFilter (which will assign a guest if necessary), only
