@@ -2,6 +2,8 @@ package org.eupathdb.common.service;
 
 import javax.ws.rs.GET;
 import javax.ws.rs.Path;
+import javax.ws.rs.Produces;
+import javax.ws.rs.core.MediaType;
 import javax.ws.rs.core.Response;
 
 import org.eupathdb.common.service.filter.requestthrottle.UserRequestThrottleFilter;
@@ -17,6 +19,7 @@ public class UserRequestThrottleMetaService extends AbstractWdkService {
 
   @GET
   @Path(UserRequestThrottleMetaService.REQUIREMENTS_PATH)
+  @Produces(MediaType.APPLICATION_JSON)
   public Response getThrottlingConfig() throws JsonProcessingException {
     if (!UserRequestThrottleFilter.isEnabled()) {
       return Response.ok("Rate limiting is not enabled on this site.").build();
@@ -29,6 +32,7 @@ public class UserRequestThrottleMetaService extends AbstractWdkService {
 
   @GET
   @Path("rate-limit-status")
+  @Produces(MediaType.APPLICATION_JSON)
   public Response getThrottleStatus() {
     return Response.ok(UserRequestThrottleFilter.getStatisticsSnapshot().toString(2)).build();
   }
