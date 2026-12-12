@@ -17,33 +17,63 @@ public class SleepService extends AbstractWdkService {
 
   @GET
   @Path("db-r")
-  public Response sleep1(@QueryParam("ms") @DefaultValue("0") Long milliseconds) throws SQLException {
-    try (Connection conn = getWdkModel().getAppDb().getDataSource().getConnection()) {
-      ThreadUtil.sleep(milliseconds);
-      return Response.noContent().build();
-    }
+  public Response sleep1(
+      @QueryParam("sleep_ms") @DefaultValue("0") Long sleepMs,
+      @QueryParam("connection_open_ms") Long connectionOpenMs
+  ) throws SQLException {
+    return performSleep(sleepMs, connectionOpenMs);
   }
 
   @GET
   @Path("db-g")
-  public Response sleep2(@QueryParam("ms") @DefaultValue("0") Long milliseconds) throws SQLException {
-    try (Connection conn = getWdkModel().getAppDb().getDataSource().getConnection()) {
-      ThreadUtil.sleep(milliseconds);
-      return Response.noContent().build();
-    }
+  public Response sleep2(
+      @QueryParam("ms") @DefaultValue("0") Long sleepMs,
+      @QueryParam("connection_open_ms") Long connectionOpenMs
+  ) throws SQLException {
+    return performSleep(sleepMs, connectionOpenMs);
   }
 
   @GET
   @Path("medium")
-  public Response sleep3(@QueryParam("ms") @DefaultValue("0") Long milliseconds) {
-    ThreadUtil.sleep(milliseconds);
-    return Response.noContent().build();
+  public Response sleep3(
+      @QueryParam("ms") @DefaultValue("0") Long sleepMs,
+      @QueryParam("connection_open_ms") @DefaultValue("0") Long connectionOpenMs
+  ) throws SQLException {
+    return performSleep(sleepMs, connectionOpenMs);
   }
 
   @GET
   @Path("fast")
-  public Response sleep4(@QueryParam("ms") @DefaultValue("0") Long milliseconds) {
-    ThreadUtil.sleep(milliseconds);
+  public Response sleep4(
+      @QueryParam("ms") @DefaultValue("0") Long sleepMs,
+      @QueryParam("connection_open_ms") @DefaultValue("0") Long connectionOpenMs
+  ) throws SQLException {
+    return performSleep(sleepMs, connectionOpenMs);
+  }
+
+
+  private Response performSleep(Long sleepMs, Long connectionOpenMs) throws SQLException {
+
+    // make sure connection ms has a value and is no more than sleep ms
+    if (connectionOpenMs == null || connectionOpenMs > sleepMs)
+      connectionOpenMs = sleepMs;
+
+    // if 0 connection ms, no need to open connection; just sleep and return
+    if (connectionOpenMs == 0) {
+      ThreadUtil.sleep(sleepMs);
+      return Response.noContent().build();
+    }
+
+    // open connection and sleep for connection ms
+    try (Connection conn = getWdkModel().getAppDb().getDataSource().getConnection()) {
+      ThreadUtil.sleep(connectionOpenMs);
+    }
+
+    // if any sleep ms remain after connection ms, sleep for the difference
+    if (sleepMs > connectionOpenMs) {
+      ThreadUtil.sleep(sleepMs - connectionOpenMs);
+    }
+
     return Response.noContent().build();
   }
 }

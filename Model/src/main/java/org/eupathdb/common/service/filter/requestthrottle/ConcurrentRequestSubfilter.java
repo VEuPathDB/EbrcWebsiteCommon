@@ -4,8 +4,8 @@ import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
-import org.eupathdb.common.service.filter.requestthrottle.UserRequestThrottleFilterConfig.InFlightConfig;
 import org.eupathdb.common.service.filter.requestthrottle.UserRequestThrottleFilter.ThrottleSubfilter;
+import org.eupathdb.common.service.filter.requestthrottle.UserRequestThrottleFilterConfig.InFlightConfig;
 import org.gusdb.wdk.service.filter.RequestLoggingFilter;
 
 public class ConcurrentRequestSubfilter implements ThrottleSubfilter {
@@ -27,10 +27,24 @@ public class ConcurrentRequestSubfilter implements ThrottleSubfilter {
   }
 
   @Override
+  public String getName() {
+    return "CONCURRENT_" +
+      (_isDbHeavyFilter ? "DBHEAVY" : "NORMAL") +
+      "_" +
+      getUserLabel(_userId, false);
+  }
+
+  @Override
+  public int getRejectionHttpStatus() {
+    return getRejectionHttpStatus(_userId);
+  }
+
+  @Override
   public int checkNewRequest() {
 
     if (_currentRequests.incrementAndGet() <= _config.maxConcurrent()) {
       // filter passed (this request still at or under max)
+      
       return PASSES_FILTER;
     }
     else {
@@ -43,7 +57,7 @@ public class ConcurrentRequestSubfilter implements ThrottleSubfilter {
         .append("Request failed to pass filter [CONCURRENT_")
         .append(_isDbHeavyFilter ? "DB_HEAVY" : "ALL")
         .append("-")
-        .append(getLogUserPortion(_userId))
+        .append(getUserLabel(_userId, true))
         .append("], ")
         .append(_config.maxConcurrent())
         .append(" concurrent requests succeeded.")
@@ -56,10 +70,10 @@ public class ConcurrentRequestSubfilter implements ThrottleSubfilter {
     int retryDuration = _lastRetryDuration.updateAndGet(previous -> {
       // reset to min if never set or last rejection time longer ago than reset window
       if (previous == 0 || lastRejectionTime + (_config.retryAfter().resetWindow() * 1000) < currentTime)
-        return _config.retryAfter().retryMin();
+        return _config.retryAfter().retryMinSeconds();
       previous *= 2;
-      if (previous > _config.retryAfter().retryMax())
-        previous = _config.retryAfter().retryMax();
+      if (previous > _config.retryAfter().retryMaxSeconds())
+        previous = _config.retryAfter().retryMaxSeconds();
       return previous;
     });
 
@@ -75,4 +89,9 @@ public class ConcurrentRequestSubfilter implements ThrottleSubfilter {
   public void completeRequest() {
     _currentRequests.decrementAndGet();
   }
+
+  public int getConcurrentRequests() {
+    return _currentRequests.get();
+  }
+
 }

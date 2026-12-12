@@ -3,25 +3,25 @@
     "inFlightAll": {
       "maxConcurrent": 10,
       "retryAfter": {
-        "retryMin": 2,
-        "retryMax": 30,
-        "resetWindow": 30
+        "retryMinSeconds": 1,
+        "retryMaxSeconds": 20,
+        "resetWindow": 5
       }
     },
     "inFlightDbHeavy": {
       "maxConcurrent": 6,
       "retryAfter": {
-        "retryMin": 4,
-        "retryMax": 30,
-        "resetWindow": 30
+        "retryMinSeconds": 1,
+        "retryMaxSeconds": 20,
+        "resetWindow": 5
       }
     },
     "requestRate": {
+      "capacity": 100,
       "numRequests": 500,
       "perTimeWindow": 60,
       "retryAfter": {
-        "bucketTimeMultiplier": 2,
-        "retryMax": 130
+        "retrySeconds": 1
       }
     }
   },
@@ -29,25 +29,25 @@
     "inFlightAll": {
       "maxConcurrent": 20,
       "retryAfter": {
-        "retryMin": 2,
-        "retryMax": 30,
-        "resetWindow": 30
+        "retryMinSeconds": 1,
+        "retryMaxSeconds": 20,
+        "resetWindow": 5
       }
     },
     "inFlightDbHeavy": {
       "maxConcurrent": 6,
       "retryAfter": {
-        "retryMin": 4,
-        "retryMax": 30,
-        "resetWindow": 30
+        "retryMinSeconds": 1,
+        "retryMaxSeconds": 20,
+        "resetWindow": 5
       }
     },
     "requestRate": {
+      "capacity": 100,
       "numRequests": 500,
       "perTimeWindow": 60,
       "retryAfter": {
-        "bucketTimeMultiplier": 2,
-        "retryMax": 130
+        "retrySeconds": 1
       }
     }
   },
@@ -56,18 +56,18 @@
       "maxConcurrent": 140,
       "retryAfter": {
         "addJitter": true,
-        "retryMin": 2,
-        "retryMax": 30,
-        "resetWindow": 30
+        "retryMinSeconds": 1,
+        "retryMaxSeconds": 20,
+        "resetWindow": 5
       }
     },
     "inFlightDbHeavy": {
       "maxConcurrent": 20,
       "retryAfter": {
         "addJitter": true,
-        "retryMin": 4,
-        "retryMax": 30,
-        "resetWindow": 30
+        "retryMinSeconds": 1,
+        "retryMaxSeconds": 20,
+        "resetWindow": 5
       }
     }
   }

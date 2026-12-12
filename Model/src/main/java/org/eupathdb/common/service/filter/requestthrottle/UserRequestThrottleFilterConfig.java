@@ -14,14 +14,15 @@ public class UserRequestThrottleFilterConfig {
 
   public static UserRequestThrottleFilterConfig readConfig() throws IOException {
     try (InputStream configStream = new FileInputStream(CONFIG_RESOURCE_NAME)) {
-      return JsonMapper.builder().build()
+      UserRequestThrottleFilterConfig config = JsonMapper.builder().build()
           .readValue(configStream.readAllBytes(), UserRequestThrottleFilterConfig.class);
+      return config;
     }
   }
 
   public record InFlightRetryAfter(
-      int retryMin,
-      int retryMax,
+      int retryMinSeconds,
+      int retryMaxSeconds,
       int resetWindow,
       boolean addJitter
   ){}
@@ -32,11 +33,11 @@ public class UserRequestThrottleFilterConfig {
   ){}
 
   public record RequestRateRetryAfter(
-      double bucketTimeMultiplier,
-      int retryMax
+      int retrySeconds
   ){}
 
   public record RequestRateConfig(
+      int capacity,
       int numRequests,
       int perTimeWindow,
       RequestRateRetryAfter retryAfter

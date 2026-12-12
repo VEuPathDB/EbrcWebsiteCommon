@@ -2,10 +2,15 @@ package org.eupathdb.common.service.filter.requestthrottle;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import javax.annotation.Priority;
 import javax.ws.rs.container.ContainerRequestContext;
@@ -16,13 +21,18 @@ import javax.ws.rs.core.Response.Status;
 import javax.ws.rs.ext.WriterInterceptorContext;
 
 import org.apache.log4j.Logger;
+import org.eupathdb.common.service.RateLimitRequirementsService;
 import org.glassfish.jersey.server.ExtendedUriInfo;
+import org.gusdb.fgputil.Tuples.TwoTuple;
 import org.gusdb.fgputil.web.HttpMethod;
 import org.gusdb.fgputil.web.RequestData;
 import org.gusdb.wdk.model.WdkModel;
 import org.gusdb.wdk.model.WdkRuntimeException;
 import org.gusdb.wdk.model.user.token.TokenStatus;
 import org.gusdb.wdk.service.filter.AbstractBookendFilter;
+import org.json.JSONObject;
+
+import io.prometheus.client.Counter;
 
 @Priority(200)
 public class UserRequestThrottleFilter extends AbstractBookendFilter {
@@ -51,21 +61,109 @@ public class UserRequestThrottleFilter extends AbstractBookendFilter {
   private static final List<String> DB_HEAVY_POST_PATHS = List.of(
   );
 
+  // prometheus metrics for rejection reasons
+  private static final Counter REQUEST_COUNTER = Counter.build()
+      .name("wdk_throttle_counts")
+      .help("WDK Request Throttle Counts")
+      .labelNames("status", "rejection_reason")
+      .register();
+
+  // method to call when connection pool is exhausted and rejects request for connection
+  public static void logDbConnectionPoolExhaused(String dbName) {
+    REQUEST_COUNTER.labels(String.valueOf(Status.SERVICE_UNAVAILABLE.getStatusCode()), dbName.toUpperCase() + "_DB_POOL_EXHAUSTED").inc();
+  }
+
   // global config
-  private static boolean ENABLED;
+  private static AtomicBoolean ENABLED;
   private static UserRequestThrottleFilterConfig CONFIG;
+
+  // method to enable/disable rejections (returns previous value)
+  public static boolean setEnabled(boolean enabled) {
+    return ENABLED.getAndSet(enabled);
+  }
+
+  public static boolean isEnabled() {
+    return ENABLED.get();
+  }
+
+  public static UserRequestThrottleFilterConfig getConfig() {
+    return CONFIG;
+  }
+
+  public static JSONObject getStatisticsSnapshot() {
+    return new JSONObject()
+        .put("registeredUsers", new JSONObject()
+            .put("concurrentTotal", getConcurrentStats(CONCURRENT_REQUESTS_REGISTERED.values()))
+            .put("concurrentDbHeavy", getConcurrentStats(CONCURRENT_REQUESTS_REGISTERED_DB.values()))
+            .put("rateLimiting", new JSONObject()
+                .put("capacity", CONFIG.getRegisteredUsers().requestRate().capacity())
+                .put("aggregatedState", getRateLimitStats(RATE_LIMITER_REGISTERED.values()))))
+        .put("guestUsers", new JSONObject()
+            .put("concurrentTotal", CONCURRENT_REQUESTS_GUESTS.getConcurrentRequests())
+            .put("concurrentDbHeavy", CONCURRENT_REQUESTS_GUESTS_DB.getConcurrentRequests())
+            .put("rateLimiting", getBucketStatus(RATE_LIMITER_GUESTS.getBucketUsage())))
+        .put("allRequests", new JSONObject()
+            .put("concurrentTotal", CONCURRENT_REQUESTS_TOTAL.getConcurrentRequests())
+            .put("concurrentDbHeavy", CONCURRENT_REQUESTS_TOTAL_DB.getConcurrentRequests()));
+  }
+
+  private static JSONObject getBucketStatus(TwoTuple<Long, Long> bucketUsage) {
+    return new JSONObject()
+        .put("usedTokens", bucketUsage.getFirst())
+        .put("capacity", bucketUsage.getSecond());
+  }
+
+  private static JSONObject getConcurrentStats(Collection<ConcurrentRequestSubfilter> concurrentFilters) {
+    return generateStats(concurrentFilters.stream()
+        .map(ConcurrentRequestSubfilter::getConcurrentRequests)
+        .map(Long::valueOf));
+  }
+
+  private static JSONObject getRateLimitStats(Collection<RateLimitSubfilter> rateLimitFilters) {
+    return generateStats(rateLimitFilters.stream()
+        .map(RateLimitSubfilter::getBucketUsage)                      // get each filter's bucket usage
+        .filter(usage -> !usage.getFirst().equals(usage.getSecond())) // consider full buckets "inactive"
+        .map(TwoTuple::getFirst));                                    // use current bucket use
+  }
+
+  private static JSONObject generateStats(Stream<Long> valueStream) {
+    List<Long> values = valueStream.collect(Collectors.toList());
+    long n = values.size();
+    long sum = 0;
+    for (Long value : values) {
+      sum += value;
+    }
+    double mean = n == 0 ? 0 : (double)sum / (double)n;
+    Collections.sort(values);
+    int nOver2 = (int)(n / 2);
+    double median = n == 0 ? 0 : n % 2 == 1
+        /* odd  */ ? (double)values.get(nOver2)
+        /* even */ : (values.get(nOver2) + values.get(nOver2 + 1)) / 2.0;
+    return new JSONObject()
+        .put("n", n)
+        .put("mean", mean)
+        .put("median", median);
+  }
 
   public interface ThrottleSubfilter {
 
     public static final int PASSES_FILTER = -1;
 
+    public String getName();
+    public int getRejectionHttpStatus();
     public int checkNewRequest();
     public void completeRequest();
 
-    default String getLogUserPortion(long userId) {
+    default String getUserLabel(long userId, boolean includeUserId) {
       if (userId == GUEST_REQUESTS_ID) return "GUEST";
       if (userId == TOTAL_REQUESTS_ID) return "TOTAL";
-      return "USER_SPECIFIC(" + userId + ")";
+      return "USER_SPECIFIC" + (includeUserId ? "(" + userId + ")" : "");
+    }
+
+    default int getRejectionHttpStatus(long userId) {
+      return userId == GUEST_REQUESTS_ID || userId == TOTAL_REQUESTS_ID
+          ? Status.SERVICE_UNAVAILABLE.getStatusCode()
+          : Status.TOO_MANY_REQUESTS.getStatusCode();
     }
   }
 
@@ -87,10 +185,10 @@ public class UserRequestThrottleFilter extends AbstractBookendFilter {
   //private static RateLimitSubfilter RATE_LIMITER_TOTAL;
 
   public static void initialize(WdkModel wdkModel) {
+    
     try {
-
       String enabledStr = wdkModel.getProperties().get(THROTTLE_ENABLED_MODEL_PROP_KEY);
-      ENABLED = enabledStr != null && enabledStr.equalsIgnoreCase("TRUE"); // default false
+      ENABLED = new AtomicBoolean(enabledStr != null && enabledStr.equalsIgnoreCase("TRUE")); // default false
       CONFIG = UserRequestThrottleFilterConfig.readConfig();
 
       CONCURRENT_REQUESTS_GUESTS = new ConcurrentRequestSubfilter(GUEST_REQUESTS_ID, false, CONFIG.getGuestUsersCombined().inFlightAll());
@@ -114,6 +212,8 @@ public class UserRequestThrottleFilter extends AbstractBookendFilter {
       TokenStatus tokenStatus, ContainerRequestContext requestContext) throws IOException {
 
     // gather information about this request
+    Map<String,String> props = wdkModel.getProperties();
+    String requirementsUrl = props.get("LOCALHOST") + props.get("REST_SERVICE_BASE_URL") + "/" + RateLimitRequirementsService.REQUIREMENTS_PATH;
     String matchedPath = getPathTemplate(uriInfo);
 
     // since this filter runs before CheckLoginFilter (which will assign a guest if necessary), only
@@ -162,8 +262,13 @@ public class UserRequestThrottleFilter extends AbstractBookendFilter {
     // check filters in order
     ThrottleSubfilterList filtersToClear = new ThrottleSubfilterList();
     for (ThrottleSubfilter filter : filtersToCheck) {
+
       // check this filter; if filter causes abort, return
-      if (handlePossibleAbort(requestContext, filter.checkNewRequest())) {
+      if (handlePossibleAbort(requestContext, filter, requirementsUrl)) {
+
+        // add rejection to metrics with rejection reason and actual http status code
+        REQUEST_COUNTER.labels(String.valueOf(filter.getRejectionHttpStatus()), filter.getName()).inc();
+
         // set filters that passed (i.e. incremented) on request to be decremented
         request.setAttribute(THROTTLE_FILTERS_PROP_KEY, filtersToClear);
         return;
@@ -185,13 +290,15 @@ public class UserRequestThrottleFilter extends AbstractBookendFilter {
    * @param retrySecs calculated retry seconds or PASSES_FILTER
    * @return true if request is aborted, else false
    */
-  private static boolean handlePossibleAbort(ContainerRequestContext requestContext, int retrySecs) {
+  private static boolean handlePossibleAbort(ContainerRequestContext requestContext, ThrottleSubfilter filter, String requirementsUrl) {
+    int retrySecs = filter.checkNewRequest();
     if (retrySecs != ThrottleSubfilter.PASSES_FILTER) {
       // request did not pass filter
-      if (ENABLED) {
+      if (ENABLED.get()) {
         requestContext.abortWith(Response
-            .status(Status.TOO_MANY_REQUESTS)
+            .status(filter.getRejectionHttpStatus())
             .header(HttpHeaders.RETRY_AFTER, retrySecs)
+            .entity("Too Many Requests.  Violates " + filter.getName() + ".  For requirements, see: " + requirementsUrl)
             .build());
       }
       return true;

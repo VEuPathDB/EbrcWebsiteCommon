@@ -4,6 +4,7 @@ import java.time.Duration;
 
 import org.eupathdb.common.service.filter.requestthrottle.UserRequestThrottleFilter.ThrottleSubfilter;
 import org.eupathdb.common.service.filter.requestthrottle.UserRequestThrottleFilterConfig.RequestRateConfig;
+import org.gusdb.fgputil.Tuples.TwoTuple;
 import org.gusdb.wdk.service.filter.RequestLoggingFilter;
 
 import io.github.bucket4j.Bucket;
@@ -12,7 +13,6 @@ public class RateLimitSubfilter implements ThrottleSubfilter {
 
   private final long _userId;
   private final RequestRateConfig _config;
-  private final int _retryInterval;
   private final String _failMessageSuffix;
 
   private Bucket _bucket;
@@ -20,18 +20,7 @@ public class RateLimitSubfilter implements ThrottleSubfilter {
   public RateLimitSubfilter(long userId, RequestRateConfig config) {
     _userId = userId;
     _config = config;
-
-    double retry = config.retryAfter().bucketTimeMultiplier() * config.perTimeWindow() / config.numRequests();
-
-    _retryInterval = Math.max(1,
-        Math.min(
-          config.retryAfter().retryMax(),
-          Double.valueOf(Math.floor(retry)).intValue()
-        )
-    );
-
     _failMessageSuffix = new StringBuilder()
-        .append("], ")
         .append("only ")
         .append(_config.numRequests())
         .append(" allowed over a ")
@@ -48,10 +37,21 @@ public class RateLimitSubfilter implements ThrottleSubfilter {
     //   to refill the entire bucket.
     _bucket = Bucket.builder()
         .addLimit(limit -> limit
-            .capacity(config.numRequests())
+            .capacity(config.capacity())
             .refillGreedy(config.numRequests(),
                 Duration.ofSeconds(config.perTimeWindow())))
         .build();
+  }
+
+
+  @Override
+  public String getName() {
+    return "RATELIMIT_" + getUserLabel(_userId, false);
+  }
+
+  @Override
+  public int getRejectionHttpStatus() {
+    return getRejectionHttpStatus(_userId);
   }
 
   @Override
@@ -63,16 +63,27 @@ public class RateLimitSubfilter implements ThrottleSubfilter {
 
     // too many requests; log failure
     RequestLoggingFilter.LOG.info(new StringBuilder()
-        .append("Request failed to pass filter [RATELIMIT-")
-        .append(getLogUserPortion(_userId))
+        .append("Request failed to pass filter [RATELIMIT_")
+        .append(getUserLabel(_userId, true))
+        .append("], ")
         .append(_failMessageSuffix)
         .toString());
 
-    return _retryInterval;
+    return _config.retryAfter().retrySeconds();
   }
 
   @Override
   public void completeRequest() {
     // nothing to do here
+  }
+
+  /**
+   * @return tuple of token counts: { used, capacity }
+   */
+  public TwoTuple<Long,Long> getBucketUsage() {
+    return new TwoTuple<>(
+        _config.capacity() - _bucket.getAvailableTokens(),
+        Long.valueOf(_config.capacity())
+    );
   }
 }
