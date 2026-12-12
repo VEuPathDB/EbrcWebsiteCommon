@@ -135,6 +135,7 @@ sub run {
                                 'ICEMR' => 1,
                                 'UserDatasets' => 1,
                                 'AllClinEpiDB' => 1,
+                                'HelminthDB' => 1,
              );
 
 	 push(@errors, $pkg . ' is an unallowed value for Project_id arg') unless($allowedProjects{$pkg});
