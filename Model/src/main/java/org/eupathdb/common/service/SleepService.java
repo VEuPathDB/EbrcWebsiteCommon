@@ -15,11 +15,14 @@ import org.gusdb.wdk.service.service.AbstractWdkService;
 @Path("/sleep")
 public class SleepService extends AbstractWdkService {
 
+  private static final String SLEEP_MS_PARAM = "ms";
+  private static final String CONNECTION_OPEN_MS_PARAM = "connection_open_ms";
+  
   @GET
   @Path("db-r")
   public Response sleep1(
-      @QueryParam("sleep_ms") @DefaultValue("0") Long sleepMs,
-      @QueryParam("connection_open_ms") Long connectionOpenMs
+      @QueryParam(SLEEP_MS_PARAM) @DefaultValue("0") Long sleepMs,
+      @QueryParam(CONNECTION_OPEN_MS_PARAM) Long connectionOpenMs
   ) throws SQLException {
     return performSleep(sleepMs, connectionOpenMs);
   }
@@ -27,8 +30,8 @@ public class SleepService extends AbstractWdkService {
   @GET
   @Path("db-g")
   public Response sleep2(
-      @QueryParam("ms") @DefaultValue("0") Long sleepMs,
-      @QueryParam("connection_open_ms") Long connectionOpenMs
+      @QueryParam(SLEEP_MS_PARAM) @DefaultValue("0") Long sleepMs,
+      @QueryParam(CONNECTION_OPEN_MS_PARAM) Long connectionOpenMs
   ) throws SQLException {
     return performSleep(sleepMs, connectionOpenMs);
   }
@@ -36,8 +39,8 @@ public class SleepService extends AbstractWdkService {
   @GET
   @Path("medium")
   public Response sleep3(
-      @QueryParam("ms") @DefaultValue("0") Long sleepMs,
-      @QueryParam("connection_open_ms") @DefaultValue("0") Long connectionOpenMs
+      @QueryParam(SLEEP_MS_PARAM) @DefaultValue("0") Long sleepMs,
+      @QueryParam(CONNECTION_OPEN_MS_PARAM) @DefaultValue("0") Long connectionOpenMs
   ) throws SQLException {
     return performSleep(sleepMs, connectionOpenMs);
   }
@@ -45,8 +48,8 @@ public class SleepService extends AbstractWdkService {
   @GET
   @Path("fast")
   public Response sleep4(
-      @QueryParam("ms") @DefaultValue("0") Long sleepMs,
-      @QueryParam("connection_open_ms") @DefaultValue("0") Long connectionOpenMs
+      @QueryParam(SLEEP_MS_PARAM) @DefaultValue("0") Long sleepMs,
+      @QueryParam(CONNECTION_OPEN_MS_PARAM) @DefaultValue("0") Long connectionOpenMs
   ) throws SQLException {
     return performSleep(sleepMs, connectionOpenMs);
   }
