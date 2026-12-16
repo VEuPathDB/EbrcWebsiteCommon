@@ -1,0 +1,74 @@
+{
+  "registeredUsers": {
+    "inFlightAll": {
+      "maxConcurrent": 10,
+      "retryAfter": {
+        "retryMinSeconds": 1,
+        "retryMaxSeconds": 20,
+        "resetWindow": 5
+      }
+    },
+    "inFlightDbHeavy": {
+      "maxConcurrent": 6,
+      "retryAfter": {
+        "retryMinSeconds": 1,
+        "retryMaxSeconds": 20,
+        "resetWindow": 5
+      }
+    },
+    "requestRate": {
+      "capacity": 100,
+      "numRequests": 500,
+      "perTimeWindow": 60,
+      "retryAfter": {
+        "retrySeconds": 1
+      }
+    }
+  },
+  "guestUsersCombined": {
+    "inFlightAll": {
+      "maxConcurrent": 20,
+      "retryAfter": {
+        "retryMinSeconds": 1,
+        "retryMaxSeconds": 20,
+        "resetWindow": 5
+      }
+    },
+    "inFlightDbHeavy": {
+      "maxConcurrent": 6,
+      "retryAfter": {
+        "retryMinSeconds": 1,
+        "retryMaxSeconds": 20,
+        "resetWindow": 5
+      }
+    },
+    "requestRate": {
+      "capacity": 100,
+      "numRequests": 500,
+      "perTimeWindow": 60,
+      "retryAfter": {
+        "retrySeconds": 1
+      }
+    }
+  },
+  "global": {
+    "inFlightAll": {
+      "maxConcurrent": 140,
+      "retryAfter": {
+        "addJitter": true,
+        "retryMinSeconds": 1,
+        "retryMaxSeconds": 20,
+        "resetWindow": 5
+      }
+    },
+    "inFlightDbHeavy": {
+      "maxConcurrent": 20,
+      "retryAfter": {
+        "addJitter": true,
+        "retryMinSeconds": 1,
+        "retryMaxSeconds": 20,
+        "resetWindow": 5
+      }
+    }
+  }
+}

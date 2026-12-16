@@ -218,6 +218,7 @@ modelprop:
   STRATEGIST_URL: '{{ strategist_url }}'
   INVOICE_FORM_URL: 'https://upenn.co1.qualtrics.com/jfe/form/SV_56yc5QpxL0IfWkK'
   CYBERSOURCE_ENV: '{{ cybersource_env }}'
+  REQUEST_THROTTLE_ENABLED: 'false'
 
 eda:
   enabled: "true"
