@@ -88,3 +88,6 @@ foreach($webapp_data['other_deployed_webapps'] as $other_app) {
 <p>
 <b><a href="?p=Logger">Manage Log Levels</a></b> for this running instance of the webapp
 </p>
+<p>
+<b><a href="?p=RequestThrottle">Manage Request Throttling</a></b> for this running instance of the webapp
+</p>

@@ -8,6 +8,7 @@ import org.eupathdb.common.errors.ErrorEmailThrottler;
 import org.eupathdb.common.errors.ErrorHandler;
 import org.eupathdb.common.errors.ErrorHandlerHelpers;
 import org.eupathdb.common.errors.ErrorHandlerHelpers.ErrorCategory;
+import org.eupathdb.common.service.filter.requestthrottle.RequestTracker;
 import org.eupathdb.common.service.filter.requestthrottle.UserRequestThrottleFilter;
 import org.gusdb.fgputil.events.EventListener;
 import org.gusdb.fgputil.events.Events;
@@ -28,6 +29,7 @@ public class EuPathSiteSetup {
   public static void initialize(WdkModel wdkModel) {
     addErrorListener(wdkModel);
     UserRequestThrottleFilter.initialize(wdkModel);
+    RequestTracker.init(wdkModel);
   }
 
   /**
@@ -52,4 +54,7 @@ public class EuPathSiteSetup {
     }
   }
 
+  public static void destroy() {
+    RequestTracker.destroy();
+  }
 }

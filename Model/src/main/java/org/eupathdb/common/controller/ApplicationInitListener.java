@@ -23,6 +23,7 @@ public class ApplicationInitListener implements ServletContextListener {
 
   @Override
   public void contextDestroyed(ServletContextEvent sce) {
+    EuPathSiteSetup.destroy();
     WdkInitializer.terminateWdk(new HttpServletApplicationContext(sce.getServletContext()));
   }
 }

@@ -9,9 +9,6 @@ import javax.ws.rs.core.Response;
 import org.eupathdb.common.service.filter.requestthrottle.UserRequestThrottleFilter;
 import org.gusdb.wdk.service.service.AbstractWdkService;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.json.JsonMapper;
-
 @Path("/")
 public class UserRequestThrottleMetaService extends AbstractWdkService {
 
@@ -20,21 +17,15 @@ public class UserRequestThrottleMetaService extends AbstractWdkService {
   @GET
   @Path(UserRequestThrottleMetaService.REQUIREMENTS_PATH)
   @Produces(MediaType.APPLICATION_JSON)
-  public Response getThrottlingConfig() throws JsonProcessingException {
-    if (!UserRequestThrottleFilter.isEnabled()) {
-      return Response.ok("Rate limiting is not enabled on this site.").build();
-    }
-    String responseBody = JsonMapper.builder().build()
-        .writerWithDefaultPrettyPrinter()
-        .writeValueAsString(UserRequestThrottleFilter.getConfig());
-    return Response.ok(responseBody).build();
+  public Response getThrottlingConfig() {
+    return Response.ok(UserRequestThrottleFilter.getThrottleConfigDisplay()).build();
   }
 
   @GET
   @Path("rate-limit-status")
   @Produces(MediaType.APPLICATION_JSON)
   public Response getThrottleStatus() {
-    return Response.ok(UserRequestThrottleFilter.getStatisticsSnapshot().toString(2)).build();
+    return Response.ok(UserRequestThrottleFilter.getThrottleStatusDisplay()).build();
   }
 
 }

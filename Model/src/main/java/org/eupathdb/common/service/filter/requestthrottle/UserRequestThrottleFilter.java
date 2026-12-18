@@ -32,6 +32,9 @@ import org.gusdb.wdk.model.user.token.TokenStatus;
 import org.gusdb.wdk.service.filter.AbstractBookendFilter;
 import org.json.JSONObject;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.json.JsonMapper;
+
 import io.prometheus.client.Counter;
 
 @Priority(200)
@@ -86,8 +89,19 @@ public class UserRequestThrottleFilter extends AbstractBookendFilter {
     return ENABLED.get();
   }
 
-  public static UserRequestThrottleFilterConfig getConfig() {
-    return CONFIG;
+  public static String getThrottleConfigDisplay() {
+    try {
+      return JsonMapper.builder().build()
+          .writerWithDefaultPrettyPrinter()
+          .writeValueAsString(CONFIG);
+    }
+    catch (JsonProcessingException e) {
+      throw new RuntimeException(e);
+    }
+  }
+
+  public static String getThrottleStatusDisplay() {
+    return UserRequestThrottleFilter.getStatisticsSnapshot().toString(2);
   }
 
   public static JSONObject getStatisticsSnapshot() {
@@ -121,9 +135,9 @@ public class UserRequestThrottleFilter extends AbstractBookendFilter {
 
   private static JSONObject getRateLimitStats(Collection<RateLimitSubfilter> rateLimitFilters) {
     return generateStats(rateLimitFilters.stream()
-        .map(RateLimitSubfilter::getBucketUsage)                      // get each filter's bucket usage
-        .filter(usage -> !usage.getFirst().equals(usage.getSecond())) // consider full buckets "inactive"
-        .map(TwoTuple::getFirst));                                    // use current bucket use
+        .map(RateLimitSubfilter::getBucketUsage)   // get each filter's bucket usage
+        .filter(usage -> usage.getFirst() > 0)     // filter idle buckets
+        .map(TwoTuple::getFirst));                 // use current bucket use
   }
 
   private static JSONObject generateStats(Stream<Long> valueStream) {
@@ -138,7 +152,7 @@ public class UserRequestThrottleFilter extends AbstractBookendFilter {
     int nOver2 = (int)(n / 2);
     double median = n == 0 ? 0 : n % 2 == 1
         /* odd  */ ? (double)values.get(nOver2)
-        /* even */ : (values.get(nOver2) + values.get(nOver2 + 1)) / 2.0;
+        /* even */ : (values.get(nOver2 - 1) + values.get(nOver2)) / 2.0;
     return new JSONObject()
         .put("n", n)
         .put("mean", mean)
@@ -210,6 +224,9 @@ public class UserRequestThrottleFilter extends AbstractBookendFilter {
   @Override
   protected void onRequestBegin(RequestData request, ExtendedUriInfo uriInfo, WdkModel wdkModel,
       TokenStatus tokenStatus, ContainerRequestContext requestContext) throws IOException {
+
+    // register this request
+    RequestTracker.registerRequest();
 
     // gather information about this request
     Map<String,String> props = wdkModel.getProperties();
@@ -326,6 +343,7 @@ public class UserRequestThrottleFilter extends AbstractBookendFilter {
       TokenStatus tokenStatus, int httpStatus, ContainerResponseContext response, boolean hasResponseBody) {
     if (!hasResponseBody) {
       clearRequestFromFilters(request);
+      RequestTracker.unregisterRequest();
     }
   }
 
@@ -338,11 +356,12 @@ public class UserRequestThrottleFilter extends AbstractBookendFilter {
     finally {
       // clear request even if writing fails
       clearRequestFromFilters(request);
+      RequestTracker.unregisterRequest();
     }
   }
 
   private void clearRequestFromFilters(RequestData request) {
-    ThrottleSubfilterList filters = (ThrottleSubfilterList)request.getAttribute(THROTTLE_FILTERS_PROP_KEY);
+    ThrottleSubfilterList filters = (ThrottleSubfilterList)request.removeAttribute(THROTTLE_FILTERS_PROP_KEY);
     if (filters != null) { // happens if request aborts before hitting this filter
       for (ThrottleSubfilter filter : filters) {
         filter.completeRequest();

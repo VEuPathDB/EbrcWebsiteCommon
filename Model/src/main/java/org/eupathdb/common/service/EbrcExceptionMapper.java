@@ -27,18 +27,22 @@ public class EbrcExceptionMapper extends ExceptionMapper {
           .type(MediaType.TEXT_PLAIN).entity(createCompositeExceptionMessage(e)).build());
     }
 
-    // handle ConnectionAcquisitionException
-    if (e instanceof ConnectionAcquisitionException) {
-      ConnectionAcquisitionException cae = (ConnectionAcquisitionException)e;
+    // handle ConnectionAcquisitionException (and look for wrapped exceptions
+    Throwable teste = e;
+    while (teste != null) {
+      if (teste instanceof ConnectionAcquisitionException) {
+        ConnectionAcquisitionException cae = (ConnectionAcquisitionException)teste;
 
-      // log to WDK service access log
-      RequestLoggingFilter.LOG.info("Request failed due to database pool exhaustion.");
+        // log to WDK service access log
+        RequestLoggingFilter.LOG.info("Request failed due to database pool exhaustion.", teste);
 
-      // add to prometheus
-      UserRequestThrottleFilter.logDbConnectionPoolExhaused(cae.getDbName());
+        // add to prometheus
+        UserRequestThrottleFilter.logDbConnectionPoolExhaused(cae.getDbName());
 
-      // return 503 response
-      return Response.status(Status.SERVICE_UNAVAILABLE).build();
+        // return 503 response
+        return Response.status(Status.SERVICE_UNAVAILABLE).build();
+      }
+      teste = teste.getCause();
     }
 
     // let WDK handle any other exception

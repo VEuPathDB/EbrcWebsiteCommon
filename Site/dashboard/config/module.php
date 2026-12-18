@@ -51,6 +51,10 @@ return [
     'module' => "view/logger.php",
     'tab'    => 0
   ],
+  'RequestThrottle'    => [
+    'module' => "view/requestThrottle.php",
+    'tab'    => 0
+  ],
   'About'              => [
     'module' => "view/about.php",
     'tab'    => 0
