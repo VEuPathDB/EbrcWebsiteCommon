@@ -95,7 +95,7 @@ public class RequestTracker {
           }
         }
         else {
-          LOG.info("Tracked concurrent requests; found none with duration over the limit (" + REQUEST_DURATION_TOO_LONG_MS + ").");
+          LOG.trace("Tracked concurrent requests; found none with duration over the limit (" + REQUEST_DURATION_TOO_LONG_MS + "ms).");
         }
       }
     });
